@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BTH012 A2 Design Document</title>
+<style>
+  @page { size: A4; margin: 9mm 11mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 7.7pt; line-height: 1.25; color: #111; margin: 0; }
+  h1 { font-size: 12.5pt; margin: 0 0 .6mm 0; }
+  .sub { font-size: 8.2pt; color: #444; margin: 0 0 .6mm 0; }
+  .meta { font-size: 7.2pt; color: #555; margin: 0 0 2mm 0; }
+  h2 { font-size: 8.8pt; margin: 2.4mm 0 .9mm 0; padding-bottom: .3mm; border-bottom: .5pt solid #bbb; text-transform: uppercase; letter-spacing: .3px; }
+  h3 { font-size: 7.9pt; margin: 1.6mm 0 .5mm 0; }
+  p { margin: 0 0 .9mm 0; }
+  ul { margin: 0 0 .8mm 0; padding-left: 3.6mm; }
+  li { margin: 0 0 .2mm 0; }
+  code, .fn { font-family: Menlo, Consolas, monospace; font-size: 7.1pt; }
+  table { width: 100%; border-collapse: collapse; margin: .4mm 0 1mm 0; }
+  th, td { border: .4pt solid #c8c8c8; padding: .5mm 1.1mm; vertical-align: top; text-align: left; }
+  th { background: #eef0f2; font-size: 7.1pt; }
+  td { font-size: 7.1pt; }
+  .m { width: 19%; } .p { width: 24%; } .r { width: 15%; }
+  .cols2 { column-count: 2; column-gap: 6mm; }
+  .grp { break-inside: avoid; margin: 0 0 1mm 0; }
+  .grp .d { font-family: Menlo, Consolas, monospace; font-size: 7.1pt; font-weight: 700; }
+  .grp ul { margin: .2mm 0 0 0; padding-left: 3.4mm; }
+  .grp li { font-size: 7.1pt; }
+  .note { background: #f6f7f8; border-left: 1.4pt solid #9aa; padding: 1mm 1.6mm; font-size: 7.2pt; }
+  .tag { display:inline-block; background:#eef0f2; border:.4pt solid #c8c8c8; border-radius:2pt; padding:0 1mm; font-size:6.9pt; }
+</style>
+</head>
+<body>
+
+<h1>BTH012 Assignment 2 – Quest for the Mythical Gem</h1>
+<p class="sub">Solution design document (part A): game description, test specs and class design</p>
+<p class="meta">Student: Yu Zishuo &nbsp;|&nbsp; Course: BTH012 &nbsp;|&nbsp; Date: 22 December 2026 &nbsp;|&nbsp; Repo: BTH012_a2</p>
+
+<h2>1. Game and gameplay</h2>
+<p><b>Concept.</b> A keyboard controlled grid adventure rendered in the browser with HTML5 and the DOM. The player wakes in a dungeon and must find the <b>Mythical Gem</b>, collect the <b>Key of Exit</b>, avoid monsters and traps, and reach the exit tile. Health reaches zero, or reaching the exit without both objectives, ends the run with a game-over screen; escaping with the gem wins.</p>
+<p><b>Screens.</b> Three full DOM screens: a welcome screen (title, objective, <i>Start</i> button, fullscreen button), the game screen (HUD with health/inventory/objective, the map grid, a message log and an optional text command input), and end screens for success and failure with a restart button. All visuals use CSS classes and generated image/CSS tile assets; no inline styles are set by HTML or JavaScript.</p>
+<p><b>Controls.</b> Arrow keys / WASD move one tile. <span class="tag">G</span> picks up the item on the current tile, <span class="tag">U</span> uses the selected item (or types <code>use potion</code>), <span class="tag">I</span> shows inventory, <span class="tag">F</span> toggles fullscreen. A text command box also accepts <code>go north/south/east/west</code>, <code>take &lt;item&gt;</code>, <code>use &lt;item&gt;</code> and <code>inventory</code>. Touch buttons dispatch the same commands for mobile.</p>
+<p><b>Game loop.</b> The game is event driven: a keypress, touch button or text command is parsed into a command; <code>Game</code> updates the player, world, items and hazards; win/loss conditions are checked; a state snapshot is emitted to the DOM renderer, which rebuilds changed tiles, HUD and log. CSS animations (damage shake, gem/exit pulse, pickup fade, screen transition) provide feedback. Hazards fire when the player enters their <code>Location</code>.</p>
+<p><b>Advanced techniques mapped to the rubric.</b> ES modules and classes throughout; item <code>actions</code> are a map of arrow functions; the world exposes a generator/iterator over cells and a seeded pseudo-random generator; the UI subscribes to game events through a closure based observer. DOM, <code>localStorage</code> and fullscreen APIs are isolated behind a renderer/browser port and mocked in tests.</p>
+
+<h2>2. Test files and mocking strategy</h2>
+<p>Vitest runs in the Node environment (<code>globals: true</code>). Pure game classes are tested with literal fixtures and a seeded world. Browser dependent code is tested by injecting a fake <code>document</code>/<code>window</code>, fake element class lists and event listeners, and mocked <code>requestFullscreen</code>, keyboard events and <code>localStorage</code>; no real browser or network is used.</p>
+<div class="cols2">
+  <ul>
+    <li><code>test/location.test.js</code> – items and hazards on a tile.</li>
+    <li><code>test/item.test.js</code> – actions map and arrow functions.</li>
+    <li><code>test/hazard.test.js</code> – damage and trigger effects.</li>
+    <li><code>test/player.test.js</code> – movement, inventory, health, item use.</li>
+  </ul>
+  <ul>
+    <li><code>test/world.test.js</code> – generation, bounds, iterator, spawn/exit.</li>
+    <li><code>test/game.test.js</code> – command loop, turns, win/loss (starts with Game tests in the video).</li>
+    <li><code>test/screen.test.js</code> – DOM rendering, screens, fullscreen and key wiring with mocks.</li>
+    <li><code>test/storage.test.js</code> – save/load through a mocked storage port.</li>
+  </ul>
+</div>
+
+<h2>3. Class design and test specs</h2>
+<p>Each table lists planned methods (<span class="fn">params → return</span> and responsibility); the bullets below are the planned <code>describe</code>/<code>it</code> descriptions without assertions. Command results are plain objects such as <code>{ ok, message, events }</code> so the CLI/DOM layer only displays them.</p>
+
+<div class="grp">
+<h3>3.1 Location</h3>
+<table>
+  <thead><tr><th class="m">Method</th><th class="p">Params</th><th class="r">Returns</th><th>Responsibility</th></tr></thead>
+  <tbody>
+    <tr><td class="fn">constructor</td><td>{x,y,name,description,graphic,kind,walkable}</td><td>Location</td><td>Creates one map tile with empty item/hazard lists.</td></tr>
+    <tr><td class="fn">addItem / removeItem</td><td>item : Item / itemId : string</td><td>void / Item</td><td>Places an item or removes and returns it by id.</td></tr>
+    <tr><td class="fn">findItem</td><td>nameOrId : string</td><td>Item | undefined</td><td>Finds a tile item by id or case-insensitive name.</td></tr>
+    <tr><td class="fn">addHazard</td><td>hazard : Hazard</td><td>void</td><td>Adds a trap or monster to the tile.</td></tr>
+    <tr><td class="fn">enter</td><td>player : Player, context</td><td>EffectResult[]</td><td>Triggers active hazards and collects their messages/effects.</td></tr>
+  </tbody>
+</table>
+<div class="cols2"><div class="grp"><p class="d">describe('Location')</p><ul>
+  <li>it('starts with no items and no hazards')</li>
+  <li>it('stores an added item and finds it by name')</li>
+  <li>it('removes an item by id and returns it')</li>
+  <li>it('returns undefined when the item is missing')</li>
+  <li>it('triggers every active hazard when the player enters')</li>
+</ul></div></div>
+</div>
+
+<div class="grp">
+<h3>3.2 Item</h3>
+<table>
+  <tbody>
+    <tr><td class="fn">constructor</td><td>{id,name,description}</td><td>Item</td><td>Creates a describable inventory object.</td></tr>
+    <tr><td class="fn">addAction</td><td>actionName : string, fn : (player,game)=&gt;result</td><td>Item</td><td>Registers an arrow function action and returns this for chaining.</td></tr>
+    <tr><td class="fn">hasAction</td><td>actionName : string</td><td>boolean</td><td>Checks whether an action exists.</td></tr>
+    <tr><td class="fn">use</td><td>actionName : string, player, game</td><td>ActionResult</td><td>Invokes the stored arrow closure or reports an unknown action.</td></tr>
+  </tbody>
+</table>
+<div class="cols2"><div class="grp"><p class="d">describe('Item')</p><ul>
+  <li>it('exposes name and description')</li>
+  <li>it('stores actions as arrow functions in a map')</li>
+  <li>it('runs the registered action with player and game context')</li>
+  <li>it('reports an unknown action without throwing')</li>
+  <li>it('keeps private action state closed over the item')</li>
+</ul></div></div>
+</div>
+
+<div class="grp">
+<h3>3.3 Hazard</h3>
+<table>
+  <tbody>
+    <tr><td class="fn">constructor</td><td>{name,description,damage,deadly,effect}</td><td>Hazard</td><td>Creates a monster, trap or swamp with an optional custom effect.</td></tr>
+    <tr><td class="fn">trigger</td><td>player : Player, context</td><td>HazardResult</td><td>Applies damage or the custom arrow effect, then may consume a one-shot hazard.</td></tr>
+  </tbody>
+</table>
+<div class="cols2"><div class="grp"><p class="d">describe('Hazard')</p><ul>
+  <li>it('damages the player by its damage value')</li>
+  <li>it('runs a custom effect such as instant drowning')</li>
+  <li>it('is consumed after triggering when one-shot')</li>
+  <li>it('reports a descriptive message for the log')</li>
+</ul></div></div>
+</div>
+
+<div class="grp">
+<h3>3.4 Player</h3>
+<table>
+  <tbody>
+    <tr><td class="fn">constructor</td><td>{name,x,y,maxHp}</td><td>Player</td><td>Sets position, health and an empty inventory.</td></tr>
+    <tr><td class="fn">moveTo</td><td>x : number, y : number</td><td>void</td><td>Updates the player's tile coordinates.</td></tr>
+    <tr><td class="fn">pickUp / dropItem</td><td>item : Item / itemId : string</td><td>boolean / Item</td><td>Adds an item to inventory or removes and returns it.</td></tr>
+    <tr><td class="fn">findItem / hasItem</td><td>nameOrId : string</td><td>Item | undefined / boolean</td><td>Searches the inventory by id or name.</td></tr>
+    <tr><td class="fn">useItem</td><td>itemName, actionName, game</td><td>ActionResult</td><td>Finds an inventory item and invokes one of its actions.</td></tr>
+    <tr><td class="fn">takeDamage / heal</td><td>amount : number</td><td>number</td><td>Changes hp clamped to 0..maxHp and returns current hp.</td></tr>
+    <tr><td class="fn">isAlive</td><td>–</td><td>boolean</td><td>Returns whether hp is above zero.</td></tr>
+  </tbody>
+</table>
+<div class="cols2"><div class="grp"><p class="d">describe('Player')</p><ul>
+  <li>it('starts at the given position with full health and no items')</li>
+  <li>it('moves to new coordinates')</li>
+  <li>it('adds and removes inventory items')</li>
+  <li>it('finds items by case-insensitive name')</li>
+  <li>it('uses a registered item action')</li>
+  <li>it('clamps damage and healing to the health range')</li>
+  <li>it('reports death when health reaches zero')</li>
+</ul></div></div>
+</div>
+
+<div class="grp">
+<h3>3.5 World</h3>
+<table>
+  <tbody>
+    <tr><td class="fn">constructor</td><td>{width,height,seed}</td><td>World</td><td>Stores dimensions and a seeded pseudo-random generator.</td></tr>
+    <tr><td class="fn">generate</td><td>–</td><td>World</td><td>Builds the 2D Location grid, walls, exit, items and hazards.</td></tr>
+    <tr><td class="fn">*cells</td><td>–</td><td>Generator&lt;Location&gt;</td><td>Yields every location row by row; also implements Symbol.iterator.</td></tr>
+    <tr><td class="fn">getLocation</td><td>x : number, y : number</td><td>Location | undefined</td><td>Returns the tile at coordinates or undefined outside bounds.</td></tr>
+    <tr><td class="fn">canMoveTo</td><td>x,y</td><td>boolean</td><td>Checks bounds and that the tile is walkable (doors handled by Game).</td></tr>
+    <tr><td class="fn">getStart / getExit</td><td>–</td><td>Location</td><td>Returns the spawn and exit tiles.</td></tr>
+    <tr><td class="fn">rng</td><td>–</td><td>() =&gt; number</td><td>Seeded mulberry32 function used for reproducible maps.</td></tr>
+  </tbody>
+</table>
+<div class="cols2"><div class="grp"><p class="d">describe('World')</p><ul>
+  <li>it('generates a width by height grid of Location objects')</li>
+  <li>it('places the start and exit inside the map')</li>
+  <li>it('populates items and hazards from the seed')</li>
+  <li>it('yields every cell through the generator and iterator')</li>
+  <li>it('returns undefined outside the map bounds')</li>
+  <li>it('blocks movement into walls')</li>
+  <li>it('produces the same layout for the same seed')</li>
+</ul></div></div>
+</div>
+
+<div class="grp">
+<h3>3.6 Game</h3>
+<table>
+  <tbody>
+    <tr><td class="fn">constructor</td><td>{world,player,savePort?}</td><td>Game</td><td>Creates the PLAYING state and an observer listener set.</td></tr>
+    <tr><td class="fn">start</td><td>–</td><td>Snapshot</td><td>Moves the game from WELCOME to PLAYING and emits the first state.</td></tr>
+    <tr><td class="fn">submitCommand</td><td>text : string</td><td>CommandResult</td><td>Parses text commands and dispatches move/take/use/inventory.</td></tr>
+    <tr><td class="fn">handleKey</td><td>key : string</td><td>CommandResult</td><td>Maps keyboard keys to the same command pipeline.</td></tr>
+    <tr><td class="fn">move</td><td>dx,dy</td><td>CommandResult</td><td>Validates movement, moves the player, opens doors and runs tile entry effects.</td></tr>
+    <tr><td class="fn">take / useItem</td><td>itemName / itemName,action</td><td>CommandResult</td><td>Picks up a tile item or invokes an inventory item action.</td></tr>
+    <tr><td class="fn">processLocation</td><td>–</td><td>Event[]</td><td>Triggers hazards, applies damage and appends log messages.</td></tr>
+    <tr><td class="fn">checkEndConditions</td><td>–</td><td>void</td><td>Sets WON or LOST based on health, exit, gem and key.</td></tr>
+    <tr><td class="fn">win / lose</td><td>reason : string</td><td>void</td><td>Ends the game and emits the terminal screen state.</td></tr>
+    <tr><td class="fn">subscribe / emit</td><td>listener : fn / event</td><td>unsubscribe / void</td><td>Closure based observer used by the DOM renderer.</td></tr>
+    <tr><td class="fn">getSnapshot</td><td>–</td><td>Snapshot</td><td>Returns a plain renderable copy of state, map, hud and log.</td></tr>
+    <tr><td class="fn">save / load</td><td>–</td><td>boolean</td><td>Serializes state through the injected storage port (localStorage mock in tests).</td></tr>
+  </tbody>
+</table>
+<div class="cols2"><div class="grp"><p class="d">describe('Game')</p><ul>
+  <li>it('starts in WELCOME and enters PLAYING on start')</li>
+  <li>it('moves the player with arrow keys and WASD')</li>
+  <li>it('parses go, take, use and inventory text commands')</li>
+  <li>it('does not move into walls or locked doors')</li>
+  <li>it('picks up an item from the current location')</li>
+  <li>it('uses a key to unlock the exit and a potion to heal')</li>
+  <li>it('damages the player when entering a hazard tile')</li>
+  <li>it('loses when health reaches zero')</li>
+  <li>it('wins only at the exit with the gem and key')</li>
+  <li>it('emits a snapshot after every accepted command')</li>
+  <li>it('saves and restores state through the storage port')</li>
+</ul></div></div>
+</div>
+
+<div class="grp">
+<h3>3.7 Screen renderer and browser ports (DOM mock tests)</h3>
+<p><code>Screen</code> (<span class="fn">render(snapshot), showScreen(name), bindControls(handlers), toggleFullscreen()</span>) builds the grid and HUD through <code>document.createElement</code> and CSS classes only; a <code>bindKeyboard</code> helper attaches arrow/action listeners. Tests inject a mock document, element class lists, event registry, <code>requestFullscreen</code> and <code>localStorage</code>, and assert that the correct classes, text and listeners are used without touching real globals.</p>
+</div>
+
+<div class="note">
+<b>Gameplay loop summary:</b> <span class="fn">keydown / touch / form submit → Game.handleKey | submitCommand → move/take/use → Location.enter + Hazard.trigger + Item.actions → Player/World update → checkEndConditions → emit snapshot → Screen renders map, HUD, log and CSS animations.</span>
+The same command pipeline is shared by keyboard, touch buttons and text input, which keeps controls testable without a browser.
+</div>
+
+</body>
+</html>

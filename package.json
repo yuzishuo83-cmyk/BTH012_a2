@@ -1,0 +1,38 @@
+{
+  "name": "bth012-assignment2",
+  "version": "1.0.0",
+  "description": "BTH012 Assignment 2 - Quest for the Mythical Gem",
+  "main": "html/js/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000 --directory html",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yuzishuo83-cmyk/BTH012_a2.git"
+  },
+  "keywords": [
+    "bth012",
+    "javascript",
+    "game",
+    "vitest"
+  ],
+  "author": "Yu Zishuo",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/yuzishuo83-cmyk/BTH012_a2/issues"
+  },
+  "homepage": "https://github.com/yuzishuo83-cmyk/BTH012_a2#readme",
+  "devDependencies": {
+    "@vitest/eslint-plugin": "^1.2.5",
+    "eslint": "^9.29.0",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-n": "^17.20.0",
+    "eslint-plugin-promise": "^7.2.1",
+    "neostandard": "^0.12.1",
+    "vitest": "^3.2.4"
+  }
+}
